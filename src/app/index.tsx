@@ -17,7 +17,6 @@ import {
   refreshCollections,
   refreshCollectionsIfDue,
 } from "@/services/collectionRefresh";
-import { requestNotificationPermissions } from "@/services/notifications";
 import { getActiveProperty } from "@/services/properties";
 import type { Collection } from "../types/Collection";
 import type { Property } from "@/types/Property";
@@ -39,7 +38,6 @@ export default function App() {
   const refreshScheduleRef = useRef<
     (forceRefresh?: boolean, showRefreshIndicator?: boolean) => Promise<void>
   >(async () => {});
-  const hasRequestedNotificationPermissions = useRef(false);
   const activePropertyRef = useRef<Property | null>(null);
 
   const refreshSchedule = useCallback(
@@ -169,18 +167,6 @@ export default function App() {
           } else {
             setCollections(null);
             setIsLoading(true);
-          }
-
-          if (!hasRequestedNotificationPermissions.current) {
-            hasRequestedNotificationPermissions.current = true;
-            try {
-              await requestNotificationPermissions();
-            } catch (permissionError) {
-              console.error(
-                "Failed to request notification permissions:",
-                permissionError
-              );
-            }
           }
 
           if (!isFocused) return;

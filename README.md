@@ -9,12 +9,13 @@ The app retrieves live collection information from the North Northamptonshire Co
 - Live bin collection data from North Northamptonshire Council
 - Search for and save multiple collection addresses by postcode
 - Switch the active household schedule from the Properties tab
+- Enable or disable collection reminders and choose their day and time in Settings
 - Highlights the next collection
 - Cached schedule remains visible during refresh, with retryable errors and pull-to-refresh
 - Recycling and refuse identification
 - Days remaining countdown
 - Dark mode friendly interface
-- A local reminder at 19:00 the day before the next collection, identifying recycling or refuse
+- A local reminder for the next collection, identifying recycling or refuse; defaults to 19:00 the day before and can be customized
 - Weekly best-effort background refresh of collection dates and the next reminder
 - Android home-screen widget showing the next collection
 - Local notification support
@@ -38,7 +39,8 @@ index.ts              Registers the Android widget handler
 src/
 ├── app/
 │   ├── index.tsx      Collection dashboard
-│   └── explore.tsx    Property search and management
+│   ├── explore.tsx    Property search and management
+│   └── settings.tsx   Collection reminder settings
 ├── components/        Collection cards and shared UI
 ├── constants/         Shared constants
 ├── hooks/             Shared React hooks
