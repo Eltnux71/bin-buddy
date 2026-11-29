@@ -2,6 +2,7 @@ import { getCollections } from "@/services/councilApi";
 import type { Collection } from "@/types/Collection";
 import type { WidgetTaskHandlerProps } from "react-native-android-widget";
 import { NextCollectionWidget } from "./NextCollectionWidget";
+import { getUpcomingCollections } from "@/utils/collections";
 
 export async function widgetTaskHandler({
   widgetAction,
@@ -18,7 +19,7 @@ export async function widgetTaskHandler({
 
   try {
     const collections = await getCollections();
-    collection = collections[0] ?? null;
+    collection = getUpcomingCollections(collections)[0] ?? null;
   } catch (error) {
     console.error("Failed to update the home-screen widget:", error);
     if (widgetAction === "WIDGET_ADDED") {

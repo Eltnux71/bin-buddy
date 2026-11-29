@@ -1,48 +1,49 @@
-import { getCollections } from "@/services/councilApi";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { FlatList, StyleSheet, Text, View } from "react-native";
 import { NextCollectionCard } from "../components/next-collection-card";
 import { UpcomingCollectionCard } from "../components/upcoming-collection-card";
 import {
-  clearNotifications,
-  requestNotificationPermissions,
-  scheduleBinReminder,
-} from "../services/notifications";
+  getCachedCollections,
+  refreshCollectionsIfDue,
+} from "@/services/collectionRefresh";
+import { requestNotificationPermissions } from "@/services/notifications";
 import type { Collection } from "../types/Collection";
-import { getBinType } from "../utils/collections";
+import { getUpcomingCollections } from "@/utils/collections";
 
 export default function App() {
   const [collections, setCollections] = useState<Collection[]>([]);
   const nextCollection = collections[0];
   const upcomingCollections = collections.slice(1);
-  const loadCollections = useCallback(async () => {
-    try {
-      const data = await getCollections();
-
-      await clearNotifications();
-
-      for (const item of data) {
-        const match = item.start.match(/\d+/);
-        if (!match) continue;
-
-        const collectionDate = new Date(Number(match[0]));
-        await scheduleBinReminder(getBinType(item.title), collectionDate);
-      }
-
-      setCollections(data);
-    } catch (error) {
-      console.error(error);
-    }
-  }, []);
 
   useEffect(() => {
+    let isMounted = true;
+
     const initialiseApp = async () => {
-      await requestNotificationPermissions();
-      await loadCollections();
+      const cachedCollections = await getCachedCollections();
+      if (isMounted && cachedCollections) {
+        setCollections(getUpcomingCollections(cachedCollections));
+      }
+
+      try {
+        await requestNotificationPermissions();
+      } catch (error) {
+        console.error("Failed to request notification permissions:", error);
+      }
+
+      const data = await refreshCollectionsIfDue();
+      if (isMounted) {
+        setCollections(data);
+      }
     };
 
-    void initialiseApp();
-  }, [loadCollections]);
+    void initialiseApp().catch((error) => {
+      console.error("Failed to load collections:", error);
+    });
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   return (
     <View style={styles.container}>

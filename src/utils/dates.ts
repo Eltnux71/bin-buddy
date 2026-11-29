@@ -1,11 +1,10 @@
+import { getCollectionDate } from "./collections";
+
 export function formatDate(start: string): string {
-  const match = start.match(/\d+/);
+  const collectionDate = getCollectionDate(start);
+  if (!collectionDate) return "";
 
-  if (!match) return "";
-
-  const timestamp = Number(match[0]);
-
-  return new Date(timestamp).toLocaleDateString("en-GB", {
+  return collectionDate.toLocaleDateString("en-GB", {
     weekday: "long",
     day: "numeric",
     month: "long",
@@ -14,11 +13,10 @@ export function formatDate(start: string): string {
 }
 
 export function formatShortDate(start: string): string {
-  const match = start.match(/\d+/);
+  const collectionDate = getCollectionDate(start);
+  if (!collectionDate) return "";
 
-  if (!match) return "";
-
-  return new Date(Number(match[0])).toLocaleDateString("en-GB", {
+  return collectionDate.toLocaleDateString("en-GB", {
     weekday: "short",
     day: "numeric",
     month: "short",
@@ -26,11 +24,8 @@ export function formatShortDate(start: string): string {
 }
 
 export function daysUntil(start: string): number {
-  const match = start.match(/\d+/);
-
-  if (!match) return 0;
-
-  const collectionDate = new Date(Number(match[0]));
+  const collectionDate = getCollectionDate(start);
+  if (!collectionDate) return 0;
   const today = new Date();
 
   today.setHours(0, 0, 0, 0);
