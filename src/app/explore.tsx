@@ -100,7 +100,7 @@ export default function PropertiesScreen() {
   }, []);
 
   const handleSearch = async () => {
-    if (isSearching || isUpdating) return;
+    if (isLoadingProperties || isSearching || isUpdating) return;
     const normalizedPostcode = postcode
       .trim()
       .toUpperCase()
@@ -304,7 +304,9 @@ export default function PropertiesScreen() {
                           themeColor="textSecondary"
                           style={styles.propertyPostcode}
                         >
-                          Confirm this saved address by searching for it below.
+                          The previous version saved this property ID but not
+                          its address. Search for its postcode and select the
+                          match to show the address.
                         </ThemedText>
                       )}
                     </View>
@@ -371,7 +373,7 @@ export default function PropertiesScreen() {
                 setSearchResults([]);
                 setSearchError(null);
               }}
-              editable={!isSearching && !isUpdating}
+              editable={!isLoadingProperties && !isSearching && !isUpdating}
               onSubmitEditing={() => void handleSearch()}
               placeholder="For example, NN16 8UZ"
               placeholderTextColor={theme.textSecondary}
@@ -389,7 +391,7 @@ export default function PropertiesScreen() {
             <ActionButton
               label={isSearching ? "Searching..." : "Find"}
               onPress={() => void handleSearch()}
-              disabled={isSearching || isUpdating}
+              disabled={isLoadingProperties || isSearching || isUpdating}
             />
           </View>
           {isSearching && (
@@ -413,13 +415,15 @@ export default function PropertiesScreen() {
                 const savedProperty = properties.find(
                   (property) => property.uprn === address.uprn
                 );
-                const isActive = savedProperty?.uprn === activeProperty?.uprn;
+                const isActive =
+                  savedProperty !== undefined &&
+                  savedProperty.uprn === activeProperty?.uprn;
 
                 return (
                   <Pressable
                     key={address.uprn}
                     accessibilityRole="button"
-                    disabled={isUpdating || isActive}
+                    disabled={isLoadingProperties || isUpdating || isActive}
                     onPress={() => void handleSaveProperty(address)}
                     style={({ pressed }) => [
                       styles.resultRow,

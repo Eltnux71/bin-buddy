@@ -6,6 +6,7 @@ const ACTIVE_PROPERTY_STORAGE_KEY = "bin-buddy.active-property-uprn";
 const LEGACY_COLLECTION_CACHE_KEY = "bin-buddy.collection-schedule";
 const COLLECTION_CACHE_PREFIX = "bin-buddy.collection-schedule.";
 const LEGACY_PROPERTY_UPRN = "100031038143";
+let legacyMigrationPromise: Promise<Property[]> | null = null;
 
 export function getCollectionCacheKey(uprn: string): string {
   return `${COLLECTION_CACHE_PREFIX}${uprn}`;
@@ -39,10 +40,6 @@ export async function getSavedProperties(): Promise<Property[]> {
       PROPERTIES_STORAGE_KEY,
       JSON.stringify(properties)
     );
-  }
-
-  if (properties.length === 0) {
-    return migrateLegacyProperty();
   }
 
   return properties;
@@ -136,7 +133,17 @@ function isProperty(value: unknown): value is Property {
   );
 }
 
-async function migrateLegacyProperty(): Promise<Property[]> {
+function migrateLegacyProperty(): Promise<Property[]> {
+  if (!legacyMigrationPromise) {
+    legacyMigrationPromise = migrateLegacyPropertyOnce().finally(() => {
+      legacyMigrationPromise = null;
+    });
+  }
+
+  return legacyMigrationPromise;
+}
+
+async function migrateLegacyPropertyOnce(): Promise<Property[]> {
   const legacySchedule = await AsyncStorage.getItem(
     LEGACY_COLLECTION_CACHE_KEY
   );
