@@ -71,6 +71,8 @@ The Android home-screen widget requires an Android build that includes the widge
 
 The widget requests a data refresh every seven days. Android may delay this update, and the interval is not anchored to Wednesday. Adding the widget triggers an initial refresh. Opening the app or returning the app to the foreground refreshes the app and explicitly requests an update of installed Bin Buddy widgets.
 
+The widget picker provides Small, Medium, and Large Bin Buddy options. Existing Large widgets keep working under the existing provider.
+
 The app refreshes collection data when opened if no cached schedule exists or at least seven days have passed since its last successful refresh. It also registers a weekly background refresh, but Android and iOS control when that work runs and may delay or skip it. The app schedules a reminder only for the next collection; if a background refresh does not run after that reminder, the next reminder may not be scheduled until the app is opened. Background refresh should be verified in a development or production build on a physical device; it is not reliably exercised in Expo Go or an iOS simulator.
 
 ## Building APK
