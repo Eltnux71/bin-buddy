@@ -1,21 +1,6 @@
 import { afterEach, describe, expect, it, jest } from "@jest/globals";
 import { getCollections } from "@/services/councilApi";
-
-jest.mock("@/utils/collections", () => ({
-  formatLocalCalendarDate: jest
-    .fn()
-    .mockReturnValueOnce("2026-01-02")
-    .mockReturnValueOnce("2026-02-01"),
-  getUpcomingCollections: jest.fn((collections) => collections),
-  isCollection: jest.fn(
-    (value: unknown) =>
-      typeof value === "object" &&
-      value !== null &&
-      "start" in value &&
-      typeof value.start === "string" &&
-      !Number.isNaN(Date.parse(value.start))
-  ),
-}));
+import { formatLocalCalendarDate } from "@/utils/collections";
 
 describe("council collection API", () => {
   afterEach(() => {
@@ -24,6 +9,10 @@ describe("council collection API", () => {
   });
 
   it("uses local calendar dates for the request range", async () => {
+    jest.useFakeTimers().setSystemTime(new Date("2026-06-01T23:30:00.000Z"));
+    const fromDate = new Date();
+    const endDate = new Date();
+    endDate.setDate(endDate.getDate() + 30);
     const fetchMock = jest
       .spyOn(globalThis, "fetch")
       .mockResolvedValue({
@@ -35,7 +24,9 @@ describe("council collection API", () => {
       await getCollections("12345");
 
       expect(fetchMock).toHaveBeenCalledWith(
-        expect.stringContaining("/12345/2026-01-02/2026-02-01")
+        expect.stringContaining(
+          `/12345/${formatLocalCalendarDate(fromDate)}/${formatLocalCalendarDate(endDate)}`
+        )
       );
     } finally {
       fetchMock.mockRestore();

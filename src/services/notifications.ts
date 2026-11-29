@@ -198,6 +198,14 @@ export async function scheduleNextBinReminder(
     return;
   }
 
+  if (
+    !Number.isFinite(reminderDate.getTime()) ||
+    reminderDate.getTime() <= Date.now()
+  ) {
+    await cancelReminders(existingReminders);
+    return;
+  }
+
   const identifier = await Notifications.scheduleNotificationAsync({
     content: {
       title: `${preferences.day === "day-before" ? "Tomorrow" : "Today"}: ${binType} collection`,

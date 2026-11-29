@@ -40,23 +40,45 @@ export function getCollectionDate(start: string): Date | null {
   if (!value) return null;
 
   const legacyDateMatch = /^\/Date\((-?\d+)(?:[+-]\d{4})?\)\/$/.exec(value);
-  if (/^\d{4}-\d{2}-\d{2}(?:T.*)?$/.test(value)) {
-    const [year, month, day] = value.slice(0, 10).split("-").map(Number);
-    const calendarDate = new Date(Date.UTC(year, month - 1, day));
+  const dateOnlyMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  const isoDateTimeMatch =
+    /^(\d{4})-(\d{2})-(\d{2})T(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,3})?)?(?:Z|[+-](?:0\d|1[0-4]):[0-5]\d)?$/i.exec(
+      value
+    );
+  const dateParts = dateOnlyMatch ?? isoDateTimeMatch;
+
+  if (dateParts) {
+    const [, yearValue, monthValue, dayValue] = dateParts;
+    const year = Number(yearValue);
+    const month = Number(monthValue);
+    const day = Number(dayValue);
+    const calendarDate = new Date(0);
+    calendarDate.setFullYear(year, month - 1, day);
+    calendarDate.setHours(0, 0, 0, 0);
     if (
-      calendarDate.getUTCFullYear() !== year ||
-      calendarDate.getUTCMonth() !== month - 1 ||
-      calendarDate.getUTCDate() !== day
+      calendarDate.getFullYear() !== year ||
+      calendarDate.getMonth() !== month - 1 ||
+      calendarDate.getDate() !== day
     ) {
       return null;
     }
   }
 
-  const date = /^\d+$/.test(value)
-    ? new Date(Number(value))
-    : legacyDateMatch
-      ? new Date(Number(legacyDateMatch[1]))
-      : new Date(value);
+  let date: Date;
+  if (dateOnlyMatch) {
+    const [, year, month, day] = dateOnlyMatch;
+    date = new Date(0);
+    date.setFullYear(Number(year), Number(month) - 1, Number(day));
+    date.setHours(0, 0, 0, 0);
+  } else if (legacyDateMatch) {
+    date = new Date(Number(legacyDateMatch[1]));
+  } else if (isoDateTimeMatch) {
+    date = new Date(value);
+  } else if (/^-?\d{10,13}$/.test(value)) {
+    date = new Date(Number(value));
+  } else {
+    return null;
+  }
 
   return Number.isFinite(date.getTime()) ? date : null;
 }
@@ -68,9 +90,11 @@ export function isCollection(value: unknown): value is Collection {
 
   return (
     typeof collection.id === "number" &&
-    Number.isFinite(collection.id) &&
+    Number.isSafeInteger(collection.id) &&
     typeof collection.title === "string" &&
     collection.title.trim().length > 0 &&
+    collection.title.length <= 120 &&
+    !/[\u0000-\u001f\u007f]/.test(collection.title) &&
     typeof collection.start === "string" &&
     getCollectionDate(collection.start) !== null
   );
@@ -106,14 +130,18 @@ export function getBinReminderDate(
   const collectionDate = getCollectionDate(collectionStart);
   if (!collectionDate) return null;
 
-  const reminderDate = new Date(collectionDate);
   const [hours, minutes] = preferences.time.split(":").map(Number);
-  reminderDate.setDate(
-    reminderDate.getDate() - (preferences.day === "day-before" ? 1 : 0)
+  const reminderDate = new Date(0);
+  reminderDate.setFullYear(
+    collectionDate.getFullYear(),
+    collectionDate.getMonth(),
+    collectionDate.getDate() - (preferences.day === "day-before" ? 1 : 0)
   );
   reminderDate.setHours(hours, minutes, 0, 0);
 
-  return reminderDate > now ? reminderDate : null;
+  return Number.isFinite(reminderDate.getTime()) && reminderDate > now
+    ? reminderDate
+    : null;
 }
 
 export function getNextCollection(

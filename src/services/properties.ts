@@ -1,6 +1,10 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { Property } from "@/types/Property";
 import { isCachedCollectionSchedule } from "@/utils/collections";
+import {
+  invalidatePropertyRefresh,
+  withPropertyCacheLock,
+} from "@/services/collectionRefreshState";
 
 const PROPERTIES_STORAGE_KEY = "bin-buddy.saved-properties";
 const ACTIVE_PROPERTY_STORAGE_KEY = "bin-buddy.active-property-uprn";
@@ -96,29 +100,33 @@ export async function selectSavedProperty(uprn: string): Promise<void> {
 }
 
 export async function removeSavedProperty(uprn: string): Promise<void> {
-  const properties = await getSavedProperties();
-  const updatedProperties = properties.filter(
-    (property) => property.uprn !== uprn
-  );
-  if (updatedProperties.length === properties.length) return;
+  invalidatePropertyRefresh(uprn);
+  await withPropertyCacheLock(uprn, async () => {
+    const properties = await getSavedProperties();
+    const updatedProperties = properties.filter(
+      (property) => property.uprn !== uprn
+    );
+    if (updatedProperties.length === properties.length) return;
 
-  await AsyncStorage.removeItem(getCollectionCacheKey(uprn));
-  const activeUprn = await AsyncStorage.getItem(ACTIVE_PROPERTY_STORAGE_KEY);
-  await AsyncStorage.setItem(
-    PROPERTIES_STORAGE_KEY,
-    JSON.stringify(updatedProperties)
-  );
+    await AsyncStorage.removeItem(getCollectionCacheKey(uprn));
+    const activeUprn = await AsyncStorage.getItem(ACTIVE_PROPERTY_STORAGE_KEY);
+    await AsyncStorage.setItem(
+      PROPERTIES_STORAGE_KEY,
+      JSON.stringify(updatedProperties)
+    );
 
-  if (activeUprn === uprn) {
-    if (updatedProperties.length > 0) {
-      await AsyncStorage.setItem(
-        ACTIVE_PROPERTY_STORAGE_KEY,
-        updatedProperties[0].uprn
-      );
-    } else {
-      await AsyncStorage.removeItem(ACTIVE_PROPERTY_STORAGE_KEY);
+    if (activeUprn === uprn) {
+      if (updatedProperties.length > 0) {
+        await AsyncStorage.setItem(
+          ACTIVE_PROPERTY_STORAGE_KEY,
+          updatedProperties[0].uprn
+        );
+      } else {
+        await AsyncStorage.removeItem(ACTIVE_PROPERTY_STORAGE_KEY);
+      }
     }
-  }
+    invalidatePropertyRefresh(uprn);
+  });
 }
 
 function isProperty(value: unknown): value is Property {
