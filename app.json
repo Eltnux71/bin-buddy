@@ -29,7 +29,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#208AEF",
+          "backgroundColor": "#2B7A78",
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 76
         }
@@ -74,8 +74,7 @@
           ]
         }
       ],
-      "expo-background-task",
-      "expo-image"
+      "expo-background-task"
     ],
     "experiments": {
       "typedRoutes": true,
