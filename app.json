@@ -2,7 +2,7 @@
   "expo": {
     "name": "Bin Buddy 71",
     "slug": "bin-buddy",
-    "version": "1.2.0",
+    "version": "1.2.1",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "binbuddy",
