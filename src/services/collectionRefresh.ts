@@ -4,9 +4,14 @@ import { getCollections } from "@/services/councilApi";
 import { scheduleNextBinReminder } from "@/services/notifications";
 import { getNextCollection, getUpcomingCollections } from "@/utils/collections";
 import { updateNextCollectionWidget } from "@/widgets/updateNextCollectionWidget";
+import {
+  getActiveProperty,
+  getCollectionCacheKey,
+  getSavedProperties,
+} from "@/services/properties";
 
-const COLLECTION_CACHE_KEY = "bin-buddy.collection-schedule";
 const REFRESH_INTERVAL_MS = 7 * 24 * 60 * 60 * 1000;
+let collectionIntegrationsQueue: Promise<void> = Promise.resolve();
 
 interface CachedCollectionSchedule {
   collections: Collection[];
@@ -14,7 +19,10 @@ interface CachedCollectionSchedule {
 }
 
 export async function getCachedCollections(): Promise<Collection[] | null> {
-  const cachedSchedule = await readCachedSchedule();
+  const property = await getActiveProperty();
+  if (!property) return null;
+
+  const cachedSchedule = await readCachedSchedule(property.uprn);
 
   return cachedSchedule
     ? getUpcomingCollections(cachedSchedule.collections)
@@ -22,7 +30,10 @@ export async function getCachedCollections(): Promise<Collection[] | null> {
 }
 
 export async function refreshCollectionsIfDue(): Promise<Collection[]> {
-  const cachedSchedule = await readCachedSchedule();
+  const property = await getActiveProperty();
+  if (!property) return updateCollectionIntegrations([]);
+
+  const cachedSchedule = await readCachedSchedule(property.uprn);
   const now = Date.now();
 
   if (
@@ -30,40 +41,82 @@ export async function refreshCollectionsIfDue(): Promise<Collection[]> {
     now >= cachedSchedule.refreshedAt &&
     now - cachedSchedule.refreshedAt < REFRESH_INTERVAL_MS
   ) {
-    const upcomingCollections = getUpcomingCollections(
-      cachedSchedule.collections,
-      new Date(now)
+    return updateCollectionIntegrations(
+      getUpcomingCollections(cachedSchedule.collections, new Date(now)),
+      property.uprn
     );
-    await scheduleNextBinReminder(upcomingCollections[0] ?? null);
-    try {
-      await updateNextCollectionWidget(upcomingCollections);
-    } catch (error) {
-      console.error("Failed to update the Android widget:", error);
-    }
-    return upcomingCollections;
   }
 
-  const collections = await getCollections();
+  return refreshCollections();
+}
 
+export async function refreshCollections(): Promise<Collection[]> {
+  const property = await getActiveProperty();
+  if (!property) return updateCollectionIntegrations([]);
+
+  const collections = await getCollections(property.uprn);
+
+  const cacheKey = getCollectionCacheKey(property.uprn);
   await AsyncStorage.setItem(
-    COLLECTION_CACHE_KEY,
+    cacheKey,
     JSON.stringify({
       collections,
       refreshedAt: Date.now(),
     } satisfies CachedCollectionSchedule)
   );
-  await scheduleNextBinReminder(getNextCollection(collections));
-  try {
-    await updateNextCollectionWidget(getUpcomingCollections(collections));
-  } catch (error) {
-    console.error("Failed to update the Android widget:", error);
+
+  const savedProperties = await getSavedProperties();
+  if (
+    !savedProperties.some(
+      (savedProperty) => savedProperty.uprn === property.uprn
+    )
+  ) {
+    await AsyncStorage.removeItem(cacheKey);
+    return getUpcomingCollections(collections);
   }
 
-  return collections;
+  return updateCollectionIntegrations(collections, property.uprn);
 }
 
-async function readCachedSchedule(): Promise<CachedCollectionSchedule | null> {
-  const rawValue = await AsyncStorage.getItem(COLLECTION_CACHE_KEY);
+export async function clearCollectionIntegrations(): Promise<void> {
+  await updateCollectionIntegrations([]);
+}
+
+function updateCollectionIntegrations(
+  collections: Collection[],
+  propertyUprn?: string
+): Promise<Collection[]> {
+  const upcomingCollections = getUpcomingCollections(collections);
+  const update = collectionIntegrationsQueue.then(async () => {
+    if (propertyUprn) {
+      const activeProperty = await getActiveProperty();
+      if (activeProperty?.uprn !== propertyUprn) {
+        return upcomingCollections;
+      }
+    }
+
+    const nextCollection = getNextCollection(upcomingCollections);
+    await scheduleNextBinReminder(nextCollection);
+    try {
+      await updateNextCollectionWidget(upcomingCollections);
+    } catch (error) {
+      console.error("Failed to update the Android widget:", error);
+    }
+
+    return upcomingCollections;
+  });
+
+  collectionIntegrationsQueue = update.then(
+    () => undefined,
+    () => undefined
+  );
+  return update;
+}
+
+async function readCachedSchedule(
+  uprn: string
+): Promise<CachedCollectionSchedule | null> {
+  const rawValue = await AsyncStorage.getItem(getCollectionCacheKey(uprn));
   if (rawValue === null) return null;
 
   let cachedValue: unknown;
@@ -71,13 +124,13 @@ async function readCachedSchedule(): Promise<CachedCollectionSchedule | null> {
     cachedValue = JSON.parse(rawValue);
   } catch (error) {
     console.error("Discarding invalid cached collection data:", error);
-    await AsyncStorage.removeItem(COLLECTION_CACHE_KEY);
+    await AsyncStorage.removeItem(getCollectionCacheKey(uprn));
     return null;
   }
 
   if (!isCachedCollectionSchedule(cachedValue)) {
     console.error("Discarding invalid cached collection data.");
-    await AsyncStorage.removeItem(COLLECTION_CACHE_KEY);
+    await AsyncStorage.removeItem(getCollectionCacheKey(uprn));
     return null;
   }
 

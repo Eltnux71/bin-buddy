@@ -6,9 +6,12 @@ Bin Buddy is designed to help users view local bin collection schedules and rece
 
 ## Information We Collect
 
-Bin Buddy does not collect, store, or share any personal information.
+Bin Buddy does not require an account and does not send property details to the
+app developer or an app-owned server.
 
-The app does not require users to create an account and does not collect names, email addresses, phone numbers, or payment information.
+When you search for an address, the postcode is sent to North Northamptonshire
+Council's public address lookup service. The selected address and UPRN are used
+to request collection dates from the council.
 
 ## Notifications
 
@@ -18,15 +21,21 @@ Notification preferences are stored locally on the user's device.
 
 ## Network Requests
 
-The app retrieves bin collection information from publicly available local authority data sources. Requests are made solely to obtain collection schedules and are not used to track users.
+The app retrieves bin collection information from North Northamptonshire
+Council's public service. Postcodes and UPRNs are used to look up addresses and
+collection schedules; the app does not use these requests to track users.
 
 ## Data Storage
 
-Bin Buddy stores only the information required for the app to function, such as collection schedules and notification settings. This information is stored locally on the user's device.
+Bin Buddy stores saved addresses, the selected property, collection schedules,
+and notification settings locally on the user's device.
 
 ## Third-Party Services
 
-Bin Buddy does not sell user data and does not share personal information with third parties.
+Bin Buddy does not sell user data. Address lookup and collection requests are
+sent to North Northamptonshire Council so the app can provide the requested
+service. The council's own privacy policy applies to its processing of those
+requests.
 
 The app may rely on platform services provided by Google Android and Expo to deliver notifications and operate correctly.
 
