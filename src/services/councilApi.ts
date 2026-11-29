@@ -1,6 +1,10 @@
 import type { Collection } from "@/types/Collection";
 import type { PropertyAddress } from "@/types/Property";
-import { getUpcomingCollections } from "@/utils/collections";
+import {
+  formatLocalCalendarDate,
+  getUpcomingCollections,
+  isCollection,
+} from "@/utils/collections";
 
 const COUNCIL_API_URL =
   "https://cms.northnorthants.gov.uk/bin-collection-search";
@@ -44,17 +48,13 @@ export async function getCollections(uprn: string): Promise<Collection[]> {
     throw new Error("A valid UPRN is required to load collection dates.");
   }
 
-  const today = new Date();
+  const fromDate = new Date();
 
   const endDate = new Date();
   endDate.setDate(endDate.getDate() + 30);
 
-  const fromDate = today.toISOString().split("T")[0];
-
-  const toDate = endDate.toISOString().split("T")[0];
-
   const response = await fetch(
-    `${COUNCIL_API_URL}/calendarevents/${encodeURIComponent(uprn)}/${fromDate}/${toDate}`
+    `${COUNCIL_API_URL}/calendarevents/${encodeURIComponent(uprn)}/${formatLocalCalendarDate(fromDate)}/${formatLocalCalendarDate(endDate)}`
   );
 
   if (!response.ok) {
@@ -88,18 +88,5 @@ function isPropertyAddress(
     "Address" in value &&
     typeof value.Address === "string" &&
     value.Address.trim().length > 0
-  );
-}
-
-function isCollection(value: unknown): value is Collection {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    "id" in value &&
-    typeof value.id === "number" &&
-    "title" in value &&
-    typeof value.title === "string" &&
-    "start" in value &&
-    typeof value.start === "string"
   );
 }

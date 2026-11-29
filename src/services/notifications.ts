@@ -32,6 +32,11 @@ const COLLECTION_REMINDERS_ENABLED_KEY =
 const COLLECTION_REMINDER_DAY_KEY = "bin-buddy.collection-reminder-day";
 const COLLECTION_REMINDER_TIME_KEY = "bin-buddy.collection-reminder-time";
 
+export type CollectionNotificationPermissionStatus =
+  | "granted"
+  | "denied"
+  | "unavailable";
+
 export async function getCollectionReminderPreferences(): Promise<CollectionReminderPreferences> {
   const [storedDay, storedTime] = await Promise.all([
     AsyncStorage.getItem(COLLECTION_REMINDER_DAY_KEY),
@@ -85,20 +90,26 @@ export async function getCollectionRemindersEnabled(): Promise<boolean> {
   if (storedValue === "false") {
     return false;
   }
+  if (storedValue === "true") {
+    return true;
+  }
+  if (storedValue !== null) {
+    console.error("Resetting invalid collection reminder preference.");
+  }
 
   const permissions = await Notifications.getPermissionsAsync();
   const enabled = hasNotificationPermission(permissions);
-  if (storedValue !== String(enabled)) {
-    if (storedValue !== null && storedValue !== "true") {
-      console.error("Resetting invalid collection reminder preference.");
-    }
-    await AsyncStorage.setItem(
-      COLLECTION_REMINDERS_ENABLED_KEY,
-      String(enabled)
-    );
+  await AsyncStorage.setItem(COLLECTION_REMINDERS_ENABLED_KEY, String(enabled));
+  return enabled;
+}
+
+export async function getCollectionNotificationPermissionStatus(): Promise<CollectionNotificationPermissionStatus> {
+  if (Platform.OS === "web") {
+    return "unavailable";
   }
 
-  return enabled;
+  const permissions = await Notifications.getPermissionsAsync();
+  return hasNotificationPermission(permissions) ? "granted" : "denied";
 }
 
 export async function setCollectionRemindersEnabled(
@@ -106,10 +117,6 @@ export async function setCollectionRemindersEnabled(
 ): Promise<void> {
   if (Platform.OS === "web" && enabled) {
     throw new Error("Collection reminders are not available on web.");
-  }
-
-  if (enabled && !(await requestNotificationPermissions())) {
-    throw new Error("Notification permission was not granted.");
   }
 
   await AsyncStorage.setItem(COLLECTION_REMINDERS_ENABLED_KEY, String(enabled));
@@ -132,9 +139,15 @@ export async function requestNotificationPermissions() {
   return hasNotificationPermission(requestedPermissions);
 }
 
-export async function scheduleNextBinReminder(collection: Collection | null) {
+export async function scheduleNextBinReminder(
+  collection: Collection | null,
+  propertyUprn?: string
+) {
   if (Platform.OS === "web") {
     return;
+  }
+  if (collection && (!propertyUprn || !/^\d+$/.test(propertyUprn))) {
+    throw new Error("A valid property is required to schedule a reminder.");
   }
 
   const isEnabled = await getCollectionRemindersEnabled();
@@ -167,6 +180,7 @@ export async function scheduleNextBinReminder(collection: Collection | null) {
 
     return (
       data?.kind === BIN_REMINDER_KIND &&
+      data.propertyUprn === propertyUprn &&
       data.collectionId === collection.id &&
       data.collectionStart === collection.start &&
       data.reminderDay === preferences.day &&
@@ -196,6 +210,7 @@ export async function scheduleNextBinReminder(collection: Collection | null) {
         : {}),
       data: {
         kind: BIN_REMINDER_KIND,
+        propertyUprn,
         collectionId: collection.id,
         collectionStart: collection.start,
         reminderDay: preferences.day,

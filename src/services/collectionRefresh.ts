@@ -2,7 +2,12 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { Collection } from "@/types/Collection";
 import { getCollections } from "@/services/councilApi";
 import { scheduleNextBinReminder } from "@/services/notifications";
-import { getNextCollection, getUpcomingCollections } from "@/utils/collections";
+import {
+  getNextCollection,
+  getUpcomingCollections,
+  isCachedCollectionSchedule,
+  type CachedCollectionSchedule,
+} from "@/utils/collections";
 import { updateNextCollectionWidget } from "@/widgets/updateNextCollectionWidget";
 import {
   getActiveProperty,
@@ -12,14 +17,15 @@ import {
 
 const REFRESH_INTERVAL_MS = 7 * 24 * 60 * 60 * 1000;
 let collectionIntegrationsQueue: Promise<void> = Promise.resolve();
+let collectionIntegrationsRequestId = 0;
+const refreshesInProgress = new Map<string, Promise<Collection[]>>();
 
-interface CachedCollectionSchedule {
-  collections: Collection[];
-  refreshedAt: number;
-}
-
-export async function getCachedCollections(): Promise<Collection[] | null> {
-  const property = await getActiveProperty();
+export async function getCachedCollections(
+  propertyUprn?: string
+): Promise<Collection[] | null> {
+  const property = propertyUprn
+    ? { uprn: propertyUprn }
+    : await getActiveProperty();
   if (!property) return null;
 
   const cachedSchedule = await readCachedSchedule(property.uprn);
@@ -29,9 +35,18 @@ export async function getCachedCollections(): Promise<Collection[] | null> {
     : null;
 }
 
-export async function refreshCollectionsIfDue(): Promise<Collection[]> {
+export async function refreshCollectionsIfDue(
+  expectedPropertyUprn?: string
+): Promise<Collection[]> {
   const property = await getActiveProperty();
-  if (!property) return updateCollectionIntegrations([]);
+  if (!property) {
+    return expectedPropertyUprn
+      ? []
+      : updateCollectionIntegrations([]);
+  }
+  if (expectedPropertyUprn && property.uprn !== expectedPropertyUprn) {
+    return [];
+  }
 
   const cachedSchedule = await readCachedSchedule(property.uprn);
   const now = Date.now();
@@ -47,16 +62,51 @@ export async function refreshCollectionsIfDue(): Promise<Collection[]> {
     );
   }
 
-  return refreshCollections();
+  return refreshCollections(property.uprn);
 }
 
-export async function refreshCollections(): Promise<Collection[]> {
+export async function refreshCollections(
+  expectedPropertyUprn?: string
+): Promise<Collection[]> {
   const property = await getActiveProperty();
-  if (!property) return updateCollectionIntegrations([]);
+  if (!property) {
+    return expectedPropertyUprn
+      ? []
+      : updateCollectionIntegrations([]);
+  }
+  if (expectedPropertyUprn && property.uprn !== expectedPropertyUprn) {
+    return [];
+  }
 
-  const collections = await getCollections(property.uprn);
+  const existingRefresh = refreshesInProgress.get(property.uprn);
+  if (existingRefresh) return existingRefresh;
 
-  const cacheKey = getCollectionCacheKey(property.uprn);
+  const refresh = refreshPropertySchedule(property.uprn);
+  refreshesInProgress.set(property.uprn, refresh);
+  try {
+    return await refresh;
+  } finally {
+    if (refreshesInProgress.get(property.uprn) === refresh) {
+      refreshesInProgress.delete(property.uprn);
+    }
+  }
+}
+
+export async function clearCollectionIntegrations(): Promise<void> {
+  await updateCollectionIntegrations([]);
+}
+
+async function refreshPropertySchedule(
+  propertyUprn: string
+): Promise<Collection[]> {
+  const collections = await getCollections(propertyUprn);
+  const upcomingCollections = getUpcomingCollections(collections);
+  const savedProperties = await getSavedProperties();
+  if (!savedProperties.some((property) => property.uprn === propertyUprn)) {
+    return upcomingCollections;
+  }
+
+  const cacheKey = getCollectionCacheKey(propertyUprn);
   await AsyncStorage.setItem(
     cacheKey,
     JSON.stringify({
@@ -65,21 +115,22 @@ export async function refreshCollections(): Promise<Collection[]> {
     } satisfies CachedCollectionSchedule)
   );
 
-  const savedProperties = await getSavedProperties();
+  const savedPropertiesAfterWrite = await getSavedProperties();
   if (
-    !savedProperties.some(
-      (savedProperty) => savedProperty.uprn === property.uprn
+    !savedPropertiesAfterWrite.some(
+      (property) => property.uprn === propertyUprn
     )
   ) {
     await AsyncStorage.removeItem(cacheKey);
-    return getUpcomingCollections(collections);
+    return upcomingCollections;
   }
 
-  return updateCollectionIntegrations(collections, property.uprn);
-}
+  const activeProperty = await getActiveProperty();
+  if (activeProperty?.uprn === propertyUprn) {
+    return updateCollectionIntegrations(collections, propertyUprn);
+  }
 
-export async function clearCollectionIntegrations(): Promise<void> {
-  await updateCollectionIntegrations([]);
+  return upcomingCollections;
 }
 
 function updateCollectionIntegrations(
@@ -87,16 +138,38 @@ function updateCollectionIntegrations(
   propertyUprn?: string
 ): Promise<Collection[]> {
   const upcomingCollections = getUpcomingCollections(collections);
+  const requestId = ++collectionIntegrationsRequestId;
   const update = collectionIntegrationsQueue.then(async () => {
+    if (requestId !== collectionIntegrationsRequestId) {
+      return upcomingCollections;
+    }
+
     if (propertyUprn) {
       const activeProperty = await getActiveProperty();
-      if (activeProperty?.uprn !== propertyUprn) {
+      if (
+        activeProperty?.uprn !== propertyUprn ||
+        requestId !== collectionIntegrationsRequestId
+      ) {
         return upcomingCollections;
       }
     }
 
-    const nextCollection = getNextCollection(upcomingCollections);
-    await scheduleNextBinReminder(nextCollection);
+    await scheduleNextBinReminder(
+      getNextCollection(upcomingCollections),
+      propertyUprn
+    );
+
+    const activeProperty = propertyUprn
+      ? await getActiveProperty()
+      : null;
+    if (
+      requestId !== collectionIntegrationsRequestId ||
+      (propertyUprn && activeProperty?.uprn !== propertyUprn)
+    ) {
+      await scheduleNextBinReminder(null);
+      return upcomingCollections;
+    }
+
     try {
       await updateNextCollectionWidget(upcomingCollections);
     } catch (error) {
@@ -135,31 +208,4 @@ async function readCachedSchedule(
   }
 
   return cachedValue;
-}
-
-function isCachedCollectionSchedule(
-  value: unknown
-): value is CachedCollectionSchedule {
-  if (typeof value !== "object" || value === null) return false;
-
-  const schedule = value as Record<string, unknown>;
-
-  return (
-    typeof schedule.refreshedAt === "number" &&
-    Number.isFinite(schedule.refreshedAt) &&
-    Array.isArray(schedule.collections) &&
-    schedule.collections.every(isCollection)
-  );
-}
-
-function isCollection(value: unknown): value is Collection {
-  if (typeof value !== "object" || value === null) return false;
-
-  const collection = value as Record<string, unknown>;
-
-  return (
-    typeof collection.id === "number" &&
-    typeof collection.title === "string" &&
-    typeof collection.start === "string"
-  );
 }

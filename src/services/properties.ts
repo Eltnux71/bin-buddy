@@ -1,5 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { Property } from "@/types/Property";
+import { isCachedCollectionSchedule } from "@/utils/collections";
 
 const PROPERTIES_STORAGE_KEY = "bin-buddy.saved-properties";
 const ACTIVE_PROPERTY_STORAGE_KEY = "bin-buddy.active-property-uprn";
@@ -23,14 +24,14 @@ export async function getSavedProperties(): Promise<Property[]> {
     parsedProperties = JSON.parse(rawProperties);
   } catch (error) {
     console.error("Discarding invalid saved property data:", error);
-    await AsyncStorage.removeItem(PROPERTIES_STORAGE_KEY);
-    return migrateLegacyProperty();
+    await AsyncStorage.setItem(PROPERTIES_STORAGE_KEY, "[]");
+    return [];
   }
 
   if (!Array.isArray(parsedProperties)) {
     console.error("Discarding invalid saved property data.");
-    await AsyncStorage.removeItem(PROPERTIES_STORAGE_KEY);
-    return migrateLegacyProperty();
+    await AsyncStorage.setItem(PROPERTIES_STORAGE_KEY, "[]");
+    return [];
   }
 
   const properties = parsedProperties.filter(isProperty);
@@ -148,6 +149,23 @@ async function migrateLegacyPropertyOnce(): Promise<Property[]> {
     LEGACY_COLLECTION_CACHE_KEY
   );
   if (legacySchedule === null) return [];
+
+  let parsedSchedule: unknown;
+  try {
+    parsedSchedule = JSON.parse(legacySchedule);
+  } catch (error) {
+    console.error("Discarding invalid legacy collection data:", error);
+    await AsyncStorage.removeItem(LEGACY_COLLECTION_CACHE_KEY);
+    await AsyncStorage.setItem(PROPERTIES_STORAGE_KEY, "[]");
+    return [];
+  }
+
+  if (!isCachedCollectionSchedule(parsedSchedule)) {
+    console.error("Discarding invalid legacy collection data.");
+    await AsyncStorage.removeItem(LEGACY_COLLECTION_CACHE_KEY);
+    await AsyncStorage.setItem(PROPERTIES_STORAGE_KEY, "[]");
+    return [];
+  }
 
   const property: Property = {
     uprn: LEGACY_PROPERTY_UPRN,

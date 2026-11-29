@@ -3,6 +3,7 @@ import type { WidgetTaskHandlerProps } from "react-native-android-widget";
 import { NextCollectionWidget } from "./NextCollectionWidget";
 import { getNextCollection } from "@/utils/collections";
 import { refreshCollectionsIfDue } from "@/services/collectionRefresh";
+import { getActiveProperty } from "@/services/properties";
 
 export async function widgetTaskHandler({
   widgetAction,
@@ -26,7 +27,11 @@ export async function widgetTaskHandler({
         : "large";
 
   try {
-    const collections = await refreshCollectionsIfDue();
+    const property = await getActiveProperty();
+    const collections = await refreshCollectionsIfDue(property?.uprn);
+    const activeProperty = await getActiveProperty();
+    if (activeProperty?.uprn !== property?.uprn) return;
+
     collection = getNextCollection(collections);
   } catch (error) {
     console.error("Failed to update the home-screen widget:", error);

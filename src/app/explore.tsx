@@ -153,7 +153,7 @@ export default function PropertiesScreen() {
 
       try {
         await clearCollectionIntegrations();
-        await refreshCollectionsIfDue();
+        await refreshCollectionsIfDue(property.uprn);
         setActionMessage(
           "Property saved and its collection schedule is ready."
         );
@@ -186,7 +186,7 @@ export default function PropertiesScreen() {
       );
       try {
         await clearCollectionIntegrations();
-        await refreshCollectionsIfDue();
+        await refreshCollectionsIfDue(property.uprn);
         setActionMessage(
           "Property selected and its collection schedule is ready."
         );
@@ -221,7 +221,8 @@ export default function PropertiesScreen() {
       if (wasActive) {
         try {
           await clearCollectionIntegrations();
-          await refreshCollectionsIfDue();
+          const nextActiveProperty = await getActiveProperty();
+          await refreshCollectionsIfDue(nextActiveProperty?.uprn);
         } catch (error) {
           console.error("Failed to refresh after removing a property:", error);
           setActionError(

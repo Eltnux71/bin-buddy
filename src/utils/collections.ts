@@ -4,6 +4,11 @@ export type BinType = "Recycling" | "Refuse";
 
 export type CollectionReminderDay = "day-before" | "day-of";
 
+export interface CachedCollectionSchedule {
+  collections: Collection[];
+  refreshedAt: number;
+}
+
 export interface CollectionReminderPreferences {
   day: CollectionReminderDay;
   time: string;
@@ -31,15 +36,66 @@ export function getBinType(title: string): BinType {
 }
 
 export function getCollectionDate(start: string): Date | null {
-  const match = start.match(/\d+/);
-  const date =
-    /^\d+$/.test(start)
-      ? new Date(Number(start))
-      : start.includes("/Date(") && match
-        ? new Date(Number(match[0]))
-        : new Date(start);
+  const value = start.trim();
+  if (!value) return null;
 
-  return Number.isNaN(date.getTime()) ? null : date;
+  const legacyDateMatch = /^\/Date\((-?\d+)(?:[+-]\d{4})?\)\/$/.exec(value);
+  if (/^\d{4}-\d{2}-\d{2}(?:T.*)?$/.test(value)) {
+    const [year, month, day] = value.slice(0, 10).split("-").map(Number);
+    const calendarDate = new Date(Date.UTC(year, month - 1, day));
+    if (
+      calendarDate.getUTCFullYear() !== year ||
+      calendarDate.getUTCMonth() !== month - 1 ||
+      calendarDate.getUTCDate() !== day
+    ) {
+      return null;
+    }
+  }
+
+  const date = /^\d+$/.test(value)
+    ? new Date(Number(value))
+    : legacyDateMatch
+      ? new Date(Number(legacyDateMatch[1]))
+      : new Date(value);
+
+  return Number.isFinite(date.getTime()) ? date : null;
+}
+
+export function isCollection(value: unknown): value is Collection {
+  if (typeof value !== "object" || value === null) return false;
+
+  const collection = value as Record<string, unknown>;
+
+  return (
+    typeof collection.id === "number" &&
+    Number.isFinite(collection.id) &&
+    typeof collection.title === "string" &&
+    collection.title.trim().length > 0 &&
+    typeof collection.start === "string" &&
+    getCollectionDate(collection.start) !== null
+  );
+}
+
+export function isCachedCollectionSchedule(
+  value: unknown
+): value is CachedCollectionSchedule {
+  if (typeof value !== "object" || value === null) return false;
+
+  const schedule = value as Record<string, unknown>;
+
+  return (
+    typeof schedule.refreshedAt === "number" &&
+    Number.isFinite(schedule.refreshedAt) &&
+    Array.isArray(schedule.collections) &&
+    schedule.collections.every(isCollection)
+  );
+}
+
+export function formatLocalCalendarDate(date: Date): string {
+  const year = String(date.getFullYear()).padStart(4, "0");
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
 }
 
 export function getBinReminderDate(

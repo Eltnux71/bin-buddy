@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import {
+  AppState,
   ActivityIndicator,
   Platform,
   Pressable,
@@ -16,10 +17,13 @@ import { ThemedView } from "@/components/themed-view";
 import { BottomTabInset, MaxContentWidth, Spacing } from "@/constants/theme";
 import {
   getCollectionReminderPreferences,
+  getCollectionNotificationPermissionStatus,
   getCollectionRemindersEnabled,
+  requestNotificationPermissions,
   scheduleNextBinReminder,
   setCollectionReminderPreferences,
   setCollectionRemindersEnabled,
+  type CollectionNotificationPermissionStatus,
 } from "@/services/notifications";
 import { refreshCollectionsIfDue } from "@/services/collectionRefresh";
 import { useTheme } from "@/hooks/use-theme";
@@ -46,6 +50,8 @@ export default function SettingsScreen() {
   const [isTimePickerVisible, setIsTimePickerVisible] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [permissionStatus, setPermissionStatus] =
+    useState<CollectionNotificationPermissionStatus>("unavailable");
 
   const contentPlatformStyle = Platform.select({
     android: {
@@ -70,12 +76,14 @@ export default function SettingsScreen() {
     void Promise.all([
       getCollectionRemindersEnabled(),
       getCollectionReminderPreferences(),
+      getCollectionNotificationPermissionStatus(),
     ])
-      .then(([enabled, preferences]) => {
+      .then(([enabled, preferences, notificationPermissionStatus]) => {
         if (isMounted) {
           setRemindersEnabled(enabled);
           setReminderPreferences(preferences);
           setSavedReminderPreferences(preferences);
+          setPermissionStatus(notificationPermissionStatus);
         }
       })
       .catch((error: unknown) => {
@@ -93,20 +101,65 @@ export default function SettingsScreen() {
     };
   }, []);
 
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", (nextAppState) => {
+      if (nextAppState !== "active" || Platform.OS === "web") return;
+
+      void (async () => {
+        try {
+          const currentPermissionStatus =
+            await getCollectionNotificationPermissionStatus();
+          setPermissionStatus(currentPermissionStatus);
+
+          if (remindersEnabled && currentPermissionStatus === "granted") {
+            await refreshCollectionsIfDue();
+          } else if (remindersEnabled) {
+            await scheduleNextBinReminder(null);
+          }
+        } catch (error) {
+          console.error(
+            "Failed to reconcile collection reminder availability:",
+            error
+          );
+          setErrorMessage(
+            "Couldn't check or update reminder availability. Please retry."
+          );
+        }
+      })();
+    });
+
+    return () => subscription.remove();
+  }, [remindersEnabled]);
+
   const handleReminderChange = async (enabled: boolean) => {
     if (isLoading || isSaving) return;
 
     setIsSaving(true);
     setStatusMessage(null);
     setErrorMessage(null);
+    let preferenceSaved = false;
     try {
       await setCollectionRemindersEnabled(enabled);
+      preferenceSaved = true;
       setRemindersEnabled(enabled);
 
       if (enabled) {
+        const permissionGranted = await requestNotificationPermissions();
+        setPermissionStatus(permissionGranted ? "granted" : "denied");
+        if (!permissionGranted) {
+          setErrorMessage(
+            "Your reminder preference is on, but notifications are blocked. Allow them in your device settings."
+          );
+          return;
+        }
+
         try {
-          await refreshCollectionsIfDue();
-          setStatusMessage("Collection reminders are on.");
+          const collections = await refreshCollectionsIfDue();
+          setStatusMessage(
+            collections.length > 0
+              ? "Collection reminders are on."
+              : "Reminders are on, but no upcoming collections are available."
+          );
         } catch (error) {
           console.error("Failed to refresh after enabling reminders:", error);
           setErrorMessage(
@@ -127,9 +180,11 @@ export default function SettingsScreen() {
     } catch (error) {
       console.error("Failed to update collection reminder settings:", error);
       setErrorMessage(
-        enabled
-          ? "Couldn't enable reminders. Allow notifications in your device settings and try again."
-          : "Couldn't save the notification setting. Please try again."
+        enabled && preferenceSaved
+          ? "Your reminder preference is on, but notification permission or scheduling couldn't be completed."
+          : enabled
+            ? "Couldn't save your reminder preference. Please try again."
+            : "Couldn't save the notification setting. Please try again."
       );
     } finally {
       setIsSaving(false);
@@ -149,7 +204,18 @@ export default function SettingsScreen() {
 
       try {
         if (remindersEnabled) {
-          await refreshCollectionsIfDue();
+          const currentPermissionStatus =
+            await getCollectionNotificationPermissionStatus();
+          setPermissionStatus(currentPermissionStatus);
+          if (currentPermissionStatus === "granted") {
+            await refreshCollectionsIfDue();
+          } else {
+            await scheduleNextBinReminder(null);
+            setErrorMessage(
+              "Reminder timing was saved, but notifications are blocked in device settings."
+            );
+            return;
+          }
         } else {
           await scheduleNextBinReminder(null);
         }
@@ -219,6 +285,16 @@ export default function SettingsScreen() {
               />
             )}
           </ThemedView>
+          {remindersEnabled && permissionStatus === "denied" && (
+            <ThemedText
+              type="small"
+              themeColor="textSecondary"
+              style={styles.message}
+            >
+              Your reminder preference is on, but notifications are blocked in
+              device settings.
+            </ThemedText>
+          )}
 
           <ThemedView type="backgroundElement" style={styles.preferencesCard}>
             <ThemedText type="smallBold">Reminder timing</ThemedText>
