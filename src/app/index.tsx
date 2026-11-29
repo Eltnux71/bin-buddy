@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { FlatList, StyleSheet, Text, View } from "react-native";
+import { AppState, FlatList, StyleSheet, Text, View } from "react-native";
 import { NextCollectionCard } from "../components/next-collection-card";
 import { UpcomingCollectionCard } from "../components/upcoming-collection-card";
 import {
@@ -9,6 +9,7 @@ import {
 import { requestNotificationPermissions } from "@/services/notifications";
 import type { Collection } from "../types/Collection";
 import { getUpcomingCollections } from "@/utils/collections";
+import { updateNextCollectionWidget } from "@/widgets/updateNextCollectionWidget";
 
 export default function App() {
   const [collections, setCollections] = useState<Collection[]>([]);
@@ -21,7 +22,13 @@ export default function App() {
     const initialiseApp = async () => {
       const cachedCollections = await getCachedCollections();
       if (isMounted && cachedCollections) {
-        setCollections(getUpcomingCollections(cachedCollections));
+        const upcomingCollections = getUpcomingCollections(cachedCollections);
+        setCollections(upcomingCollections);
+        try {
+          await updateNextCollectionWidget(upcomingCollections);
+        } catch (error) {
+          console.error("Failed to update the Android widget:", error);
+        }
       }
 
       try {
@@ -40,8 +47,24 @@ export default function App() {
       console.error("Failed to load collections:", error);
     });
 
+    const appStateSubscription = AppState.addEventListener(
+      "change",
+      (nextAppState) => {
+        if (nextAppState !== "active") return;
+
+        void refreshCollectionsIfDue()
+          .then((data) => {
+            if (isMounted) setCollections(data);
+          })
+          .catch((error) => {
+            console.error("Failed to refresh collections on app resume:", error);
+          });
+      }
+    );
+
     return () => {
       isMounted = false;
+      appStateSubscription.remove();
     };
   }, []);
 

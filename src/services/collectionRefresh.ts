@@ -3,6 +3,7 @@ import type { Collection } from "@/types/Collection";
 import { getCollections } from "@/services/councilApi";
 import { scheduleNextBinReminder } from "@/services/notifications";
 import { getNextCollection, getUpcomingCollections } from "@/utils/collections";
+import { updateNextCollectionWidget } from "@/widgets/updateNextCollectionWidget";
 
 const COLLECTION_CACHE_KEY = "bin-buddy.collection-schedule";
 const REFRESH_INTERVAL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -34,6 +35,11 @@ export async function refreshCollectionsIfDue(): Promise<Collection[]> {
       new Date(now)
     );
     await scheduleNextBinReminder(upcomingCollections[0] ?? null);
+    try {
+      await updateNextCollectionWidget(upcomingCollections);
+    } catch (error) {
+      console.error("Failed to update the Android widget:", error);
+    }
     return upcomingCollections;
   }
 
@@ -47,6 +53,11 @@ export async function refreshCollectionsIfDue(): Promise<Collection[]> {
     } satisfies CachedCollectionSchedule)
   );
   await scheduleNextBinReminder(getNextCollection(collections));
+  try {
+    await updateNextCollectionWidget(getUpcomingCollections(collections));
+  } catch (error) {
+    console.error("Failed to update the Android widget:", error);
+  }
 
   return collections;
 }
