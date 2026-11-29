@@ -7,11 +7,15 @@ The app retrieves live collection information from the North Northamptonshire Co
 ## Features
 
 - Live bin collection data from North Northamptonshire Council
+- Search for and save multiple collection addresses by postcode
+- Switch the active household schedule from the Properties tab
+- Enable or disable collection reminders and choose their day and time in Settings
 - Highlights the next collection
+- Cached schedule remains visible during refresh, with retryable errors and pull-to-refresh
 - Recycling and refuse identification
 - Days remaining countdown
 - Dark mode friendly interface
-- A local reminder at 19:00 the day before the next collection, identifying recycling or refuse
+- A local reminder for the next collection, identifying recycling or refuse; defaults to 19:00 the day before and can be customized
 - Weekly best-effort background refresh of collection dates and the next reminder
 - Android home-screen widget showing the next collection
 - Local notification support
@@ -34,12 +38,14 @@ _To be added_
 index.ts              Registers the Android widget handler
 src/
 ├── app/
-│   └── index.tsx      Main application screen
+│   ├── index.tsx      Collection dashboard
+│   ├── explore.tsx    Property search and management
+│   └── settings.tsx   Collection reminder settings
 ├── components/        Collection cards and shared UI
 ├── constants/         Shared constants
 ├── hooks/             Shared React hooks
-├── services/          Council API and notification services
-├── types/             Collection data types
+├── services/          Council API, property storage, and notifications
+├── types/             Collection and property data types
 ├── utils/             Collection and date helpers
 └── widgets/           Android home-screen widget
 assets/
@@ -66,6 +72,10 @@ Open using:
 - Expo Go (Android)
 - Android Emulator
 - Web Browser
+
+The council service does not allow browser-originated API requests, so postcode
+search and live schedule updates currently require the native Android or iOS
+app. The web target is available for UI preview.
 
 The Android home-screen widget requires an Android build that includes the widget's native code; it is not available in Expo Go. Build and install the APK, then add **Bin Buddy** from your launcher's widget picker.
 
@@ -99,14 +109,6 @@ npx eas-cli@latest build --platform android --profile preview
 ### Light and Dark Theme Support
 
 Automatically switch between light and dark mode using the device system settings.
-
-### Pull to Refresh
-
-Allow the collection schedule to be refreshed manually.
-
-### Multiple Properties
-
-Support multiple UPRNs and switching between addresses.
 
 ### Collection History
 

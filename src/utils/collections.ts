@@ -2,6 +2,30 @@ import type { Collection } from "@/types/Collection";
 
 export type BinType = "Recycling" | "Refuse";
 
+export type CollectionReminderDay = "day-before" | "day-of";
+
+export interface CollectionReminderPreferences {
+  day: CollectionReminderDay;
+  time: string;
+}
+
+export const DEFAULT_COLLECTION_REMINDER_PREFERENCES: CollectionReminderPreferences =
+  {
+    day: "day-before",
+    time: "19:00",
+  };
+
+export function isCollectionReminderDay(
+  value: string
+): value is CollectionReminderDay {
+  return value === "day-before" || value === "day-of";
+}
+
+export function isValidCollectionReminderTime(value: string): boolean {
+  const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(value);
+  return match !== null;
+}
+
 export function getBinType(title: string): BinType {
   return title.includes("Recycling") ? "Recycling" : "Refuse";
 }
@@ -20,14 +44,18 @@ export function getCollectionDate(start: string): Date | null {
 
 export function getBinReminderDate(
   collectionStart: string,
+  preferences: CollectionReminderPreferences,
   now: Date = new Date()
 ): Date | null {
   const collectionDate = getCollectionDate(collectionStart);
   if (!collectionDate) return null;
 
   const reminderDate = new Date(collectionDate);
-  reminderDate.setDate(reminderDate.getDate() - 1);
-  reminderDate.setHours(19, 0, 0, 0);
+  const [hours, minutes] = preferences.time.split(":").map(Number);
+  reminderDate.setDate(
+    reminderDate.getDate() - (preferences.day === "day-before" ? 1 : 0)
+  );
+  reminderDate.setHours(hours, minutes, 0, 0);
 
   return reminderDate > now ? reminderDate : null;
 }
