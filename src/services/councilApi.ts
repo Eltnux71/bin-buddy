@@ -1,4 +1,5 @@
 import type { Collection } from "@/types/Collection";
+import { getUpcomingCollections } from "@/utils/collections";
 
 export async function getCollections(): Promise<Collection[]> {
   const today = new Date();
@@ -30,7 +31,7 @@ export async function getCollections(): Promise<Collection[]> {
     throw new Error("The council API returned an invalid collection list.");
   }
 
-  return collections;
+  return getUpcomingCollections(collections);
 }
 
 function isCollection(value: unknown): value is Collection {

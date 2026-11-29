@@ -1,8 +1,8 @@
 {
   "expo": {
-    "name": "bin-buddy",
+    "name": "Bin Buddy 71",
     "slug": "bin-buddy",
-    "version": "1.2.0",
+    "version": "1.2.1",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "binbuddy",
@@ -40,16 +40,42 @@
           "widgets": [
             {
               "name": "NextCollection",
-              "label": "Bin Buddy",
-              "description": "See your next refuse or recycling collection",
+              "label": "Bin Buddy - Large",
+              "description": "Full view of the next refuse or recycling collection",
               "minWidth": "180dp",
               "minHeight": "140dp",
+              "targetCellWidth": 4,
+              "targetCellHeight": 3,
               "resizeMode": "horizontal|vertical",
+              "updatePeriodMillis": 604800000
+            },
+            {
+              "name": "NextCollectionSmall",
+              "label": "Bin Buddy - Small",
+              "description": "Compact view of the next collection",
+              "minWidth": "110dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 2,
+              "targetCellHeight": 2,
+              "resizeMode": "none",
+              "updatePeriodMillis": 604800000
+            },
+            {
+              "name": "NextCollectionMedium",
+              "label": "Bin Buddy - Medium",
+              "description": "Next collection with bin type and date",
+              "minWidth": "180dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 4,
+              "targetCellHeight": 2,
+              "resizeMode": "none",
               "updatePeriodMillis": 604800000
             }
           ]
         }
-      ]
+      ],
+      "expo-background-task",
+      "expo-image"
     ],
     "experiments": {
       "typedRoutes": true,
