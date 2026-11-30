@@ -2,12 +2,41 @@ import { describe, expect, it } from "@jest/globals";
 import {
   formatLocalCalendarDate,
   getBinReminderDate,
+  getBinType,
   getCollectionDate,
   isCachedCollectionSchedule,
   isCollection,
 } from "@/utils/collections";
 
 describe("collection data validation", () => {
+  it("accepts the documented collection date formats and supported bin labels", () => {
+    const timestamp = Date.UTC(2026, 2, 29, 9);
+    const acceptedDates = [
+      "2026-03-29",
+      "2026-03-29T09:00",
+      "2026-03-29T09:00:00.000Z",
+      "2026-03-29T10:00:00+01:00",
+      `/Date(${timestamp}+0000)/`,
+      String(timestamp),
+    ];
+
+    for (const start of acceptedDates) {
+      expect(getCollectionDate(start)).not.toBeNull();
+    }
+
+    expect(isCollection({ id: 1, title: "Refuse", start: acceptedDates[0] }))
+      .toBe(true);
+    expect(
+      isCollection({
+        id: 2,
+        title: "Recycling",
+        start: acceptedDates[0],
+      })
+    ).toBe(true);
+    expect(getBinType("recycling collection")).toBe("Recycling");
+    expect(getBinType("Refuse")).toBe("Refuse");
+  });
+
   it("rejects malformed dates and non-finite identifiers", () => {
     expect(
       isCollection({ id: 1, title: "Refuse", start: "not-a-date" })

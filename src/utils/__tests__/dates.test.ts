@@ -11,4 +11,10 @@ describe("daysUntil", () => {
 
     expect(daysUntil("2026-10-26")).toBe(1);
   });
+
+  it("counts tomorrow as one day across the spring clock change", () => {
+    jest.useFakeTimers().setSystemTime(new Date("2026-03-29T12:00:00.000Z"));
+
+    expect(daysUntil("2026-03-30")).toBe(1);
+  });
 });

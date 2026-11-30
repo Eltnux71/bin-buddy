@@ -77,6 +77,14 @@ The council service does not allow browser-originated API requests, so postcode
 search and live schedule updates currently require the native Android or iOS
 app. The web target is available for UI preview.
 
+Council collection entries are accepted only with a safe-integer `id`, a
+nonblank title of at most 120 characters without control characters, and a
+valid `start` value. Supported `start` formats are `YYYY-MM-DD`, ISO date-time
+(`YYYY-MM-DDTHH:mm[:ss[.SSS]][Z|±HH:mm]`), .NET `/Date(milliseconds±HHmm)/`,
+and 10–13 digit millisecond timestamps. A malformed entry rejects the whole
+schedule. Titles containing `Recycling` in any letter case are presented as
+recycling; other accepted titles are presented as refuse.
+
 ## Validation
 
 Run the automated checks locally:

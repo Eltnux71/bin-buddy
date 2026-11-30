@@ -227,6 +227,36 @@ function updateCollectionIntegrations(
       console.error("Failed to update the Android widget:", error);
     }
 
+    if (propertyUprn) {
+      const activePropertyAfterWidget = await getActiveProperty();
+      const isStillCurrent =
+        requestId === collectionIntegrationsRequestId &&
+        activePropertyAfterWidget?.uprn === propertyUprn &&
+        (propertyGeneration === undefined ||
+          getPropertyRefreshGeneration(propertyUprn) === propertyGeneration);
+
+      if (!isStillCurrent) {
+        await scheduleNextBinReminder(null);
+        if (requestId === collectionIntegrationsRequestId) {
+          const currentProperty = await getActiveProperty();
+          const currentCollections = currentProperty
+            ? (await getCachedCollections(currentProperty.uprn)) ?? []
+            : [];
+          const verifiedProperty = await getActiveProperty();
+          if (
+            requestId === collectionIntegrationsRequestId &&
+            verifiedProperty?.uprn === currentProperty?.uprn
+          ) {
+            try {
+              await updateNextCollectionWidget(currentCollections);
+            } catch (error) {
+              console.error("Failed to reconcile the Android widget:", error);
+            }
+          }
+        }
+      }
+    }
+
     return upcomingCollections;
   });
 

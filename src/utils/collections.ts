@@ -32,7 +32,7 @@ export function isValidCollectionReminderTime(value: string): boolean {
 }
 
 export function getBinType(title: string): BinType {
-  return title.includes("Recycling") ? "Recycling" : "Refuse";
+  return title.toLowerCase().includes("recycling") ? "Recycling" : "Refuse";
 }
 
 export function getCollectionDate(start: string): Date | null {
