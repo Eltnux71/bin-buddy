@@ -28,10 +28,16 @@ export function daysUntil(start: string): number {
   if (!collectionDate) return 0;
   const today = new Date();
 
-  today.setHours(0, 0, 0, 0);
-  collectionDate.setHours(0, 0, 0, 0);
+  const todayOrdinal = Date.UTC(
+    today.getFullYear(),
+    today.getMonth(),
+    today.getDate()
+  );
+  const collectionOrdinal = Date.UTC(
+    collectionDate.getFullYear(),
+    collectionDate.getMonth(),
+    collectionDate.getDate()
+  );
 
-  const diffTime = collectionDate.getTime() - today.getTime();
-
-  return Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+  return Math.round((collectionOrdinal - todayOrdinal) / 86_400_000);
 }
